@@ -7,7 +7,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Style;
@@ -125,9 +125,9 @@ public class ElytraHUDClient implements ClientModInitializer {
                 }
 
                 Identifier texture = Identifier.of("minecraft", "textures/item/elytra.png");
-                context.drawTexture(RenderLayer::getGuiTextured, texture, renderX + 5, renderY - 16, 0, 0, 16, 16, 16, 16);
+                context.drawTexture(RenderPipelines.GUI_TEXTURED, texture, renderX + 5, renderY - 16, 0, 0, 16, 16, 16, 16);
 
-                context.drawText(renderer, durability, renderX + 5 + 18, renderY - 16 + 4, 16777215, true);
+                context.drawText(renderer, durability, renderX + 5 + 18, renderY - 16 + 4, 0xFFFFFFFF, true);
 
             }
         });

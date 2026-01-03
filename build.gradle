@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version '1.10-SNAPSHOT'
+    id 'fabric-loom' version '1.13-SNAPSHOT'
     id 'maven-publish'
 }
 
@@ -10,6 +10,8 @@ base {
     archivesName = project.archives_base_name
 }
 
+
+// Add the Terraformers maven repo to your repositories block
 repositories {
     maven {
         name = "Terraformers"
@@ -22,6 +24,7 @@ repositories {
         url = 'https://maven.ladysnake.org/releases'
     }
 }
+
 
 loom {
     splitEnvironmentSourceSets()
