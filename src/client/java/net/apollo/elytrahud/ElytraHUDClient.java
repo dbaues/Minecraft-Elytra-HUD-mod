@@ -94,9 +94,6 @@ public class ElytraHUDClient implements ClientModInitializer {
 
         HudRenderCallback.EVENT.register((context, tickDeltaManager) -> {
             if (show && showDurability) {
-
-                TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
-
                 int width = context.getScaledWindowWidth();
                 int height = context.getScaledWindowHeight();
 
@@ -124,9 +121,10 @@ public class ElytraHUDClient implements ClientModInitializer {
                     default -> renderY = lowerY;
                 }
 
-                Identifier texture = Identifier.of("minecraft", "textures/item/elytra.png");
-                context.drawTexture(RenderPipelines.GUI_TEXTURED, texture, renderX + 5, renderY - 16, 0, 0, 16, 16, 16, 16);
+                Identifier elytraTexture = Identifier.of("minecraft", "textures/item/elytra.png");
+                context.drawTexture(RenderPipelines.GUI_TEXTURED, elytraTexture, renderX + 5, renderY - 16, 0, 0, 16, 16, 16, 16);
 
+                TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
                 context.drawText(renderer, durability, renderX + 5 + 18, renderY - 16 + 4, 0xFFFFFFFF, true);
 
             }
