@@ -1,19 +1,22 @@
 package net.apollo.elytrahud;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Identifier;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.text.DecimalFormat;
 
@@ -34,100 +37,80 @@ public class ElytraHUDClient implements ClientModInitializer {
 
     //####################################################
     private static final DecimalFormat df = new DecimalFormat("###.#");
-
-    private String durability = "0 %";
-    private boolean show = false;
-    private final float minPerc = 0.046f;
-
+    private static final float minPerc = 0.046f;
     public static final String config_file_path = FabricLoader.getInstance().getConfigDir().toAbsolutePath() + "\\ElytraHUD_config.toml";
 
     @Override
     public void onInitializeClient() {
         load();
 
-        ClientTickEvents.START_CLIENT_TICK.register((MinecraftClient client) -> {
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath("elytra-hud", "before_chat"),
+                ElytraHUDClient::showDurability
+        );
+    }
 
-            ClientPlayerEntity player = client.player;
+    private static void showDurability(GuiGraphicsExtractor gui, DeltaTracker deltaTracker) {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
 
-            if (player != null) {
+        if (player == null || !showDurability || player.isCreative() || minecraft.options.hideGui) {
+            return;
+        }
 
-                boolean isCreative = player.isCreative();
-                boolean hiddenHUD = client.options.hudHidden;
+        ItemStack chestStack = player.getItemBySlot(EquipmentSlot.CHEST);
+        if (!chestStack.is(Items.ELYTRA)) {
+            return;
+        }
 
-                if (!isCreative && !hiddenHUD) {
-                    ItemStack chestStack = player.getEquippedStack(EquipmentSlot.CHEST);
+        int itemMaxDamage = chestStack.getMaxDamage();
+        int dmg = itemMaxDamage - chestStack.getDamageValue();
+        float durabilityFloat = (dmg == 1) ? 0.0f : (float) dmg / itemMaxDamage;
 
-                    boolean hasElytra = chestStack.getItem().toString().equals("minecraft:elytra");
+        String durabilityText;
+        if (HUD_show_percent) {
+            durabilityText = df.format(durabilityFloat * 100) + " %";
+        } else {
+            durabilityText = dmg + " / " + itemMaxDamage;
+        }
 
-                    if (hasElytra) {
-                        int itemMaxDamage = chestStack.getMaxDamage();
+        if (player.isFallFlying() && durabilityFloat < minPerc && showWarning) {
+            player.sendOverlayMessage(
+                    Component.literal(messageText)
+                            .setStyle(Style.EMPTY.withColor(TextColor.fromRgb(message_color)).withBold(true))
+            );
+        }
 
-                        int dmg = itemMaxDamage - chestStack.getDamage();
-                        float durability_float = (dmg == 1) ? 0 : (float) dmg / itemMaxDamage;
+        int width = minecraft.getWindow().getGuiScaledWidth();
+        int height = minecraft.getWindow().getGuiScaledHeight();
 
-                        if (HUD_show_percent) {
-                            durability = df.format(durability_float * 100) + " %";
-                        } else {
-                            durability = dmg + " / " + itemMaxDamage;
-                        }
+        int renderX;
+        int renderY;
 
-                        boolean isPlayerFlying = player.getPose().toString().equals("FALL_FLYING");
+        final int upperY = 22;
+        final int centerY = height / 2;
+        final int lowerY = height - 3;
 
-                        if (isPlayerFlying && durability_float < minPerc && showWarning) {
-                            player.sendMessage(
-                                    Text.literal(messageText)
-                                            .setStyle(Style.EMPTY.withColor(TextColor.fromRgb(message_color))
-                                                    .withBold(true)),
-                                    true);
-                        }
+        final int leftX = 5;
+        final int rightX = width - 78;
 
-                        show = true;
-                    } else {
-                        show = false;
-                    }
-                } else {
-                    show = false;
-                }
-            }
+        // X position
+        switch (position) {
+            case 0, 2, 4 -> renderX = leftX;
+            case 1, 3, 7 -> renderX = rightX;
+            case 5 -> renderX = -172 + (width / 2);
+            default -> renderX = 92 + (width / 2);
+        }
+        // Y position
+        switch (position) {
+            case 0, 1 -> renderY = upperY;
+            case 2, 3 -> renderY = centerY;
+            default -> renderY = lowerY;
+        }
 
-        });
-
-        HudRenderCallback.EVENT.register((context, tickDeltaManager) -> {
-            if (show && showDurability) {
-                int width = context.getScaledWindowWidth();
-                int height = context.getScaledWindowHeight();
-
-                int renderX;
-                int renderY;
-
-                final int upperY = 22;
-                final int centerY = height / 2;
-                final int lowerY = height - 3;
-
-                final int leftX = 5;
-                final int rightX = width - 78;
-
-                // X position
-                switch (position) {
-                    case 0, 2, 4 -> renderX = leftX;
-                    case 1, 3, 7 -> renderX = rightX;
-                    case 5 -> renderX = -172 + (width / 2);
-                    default -> renderX = 92 + (width / 2);
-                }
-                // Y position
-                switch (position) {
-                    case 0, 1 -> renderY = upperY;
-                    case 2, 3 -> renderY = centerY;
-                    default -> renderY = lowerY;
-                }
-
-                Identifier elytraTexture = Identifier.of("minecraft", "textures/item/elytra.png");
-                context.drawTexture(RenderPipelines.GUI_TEXTURED, elytraTexture, renderX + 5, renderY - 16, 0, 0, 16, 16, 16, 16);
-
-                TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
-                context.drawText(renderer, durability, renderX + 5 + 18, renderY - 16 + 4, 0xFFFFFFFF, true);
-
-            }
-        });
+        Identifier elytraTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/elytra.png");
+        gui.blit(RenderPipelines.GUI_TEXTURED, elytraTexture, renderX + 5, renderY - 16, 0, 0, 16, 16, 16, 16);
+        gui.text(minecraft.font, durabilityText, renderX + 23, renderY - 12, 0xFFFFFFFF, true);
     }
 }
