@@ -55,7 +55,7 @@ public class ElytraHUDClient implements ClientModInitializer {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
 
-        if (player == null || !showDurability || player.isCreative() || minecraft.options.hideGui) {
+        if (player == null || !showDurability || player.isCreative()) {
             return;
         }
 
